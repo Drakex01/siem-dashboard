@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelOps SIEM — Live Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg0:#05070d;--bg1:#0b0f1a;--bg2:#0f1420;--bg3:#141b28;
+  --bdr:rgba(255,255,255,.07);--bdrhi:rgba(255,255,255,.15);
+  --red:#ff3b5c;--red-d:rgba(255,59,92,.14);
+  --ora:#ff8c42;--ora-d:rgba(255,140,66,.12);
+  --yel:#f9d24b;--yel-d:rgba(249,210,75,.10);
+  --cya:#00d4ff;--cya-d:rgba(0,212,255,.10);
+  --grn:#06d6a0;--grn-d:rgba(6,214,160,.12);
+  --pur:#b07ef8;--pur-d:rgba(176,126,248,.12);
+  --t1:#dde5f0;--t2:#6e7e94;--t3:#3a4758;
+  --ui:'Sora',sans-serif;--mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:var(--bg0);color:var(--t1);font-family:var(--ui);overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.08) transparent}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+a{color:inherit;text-decoration:none}
+
+/* ── HEADER ──────────────────────── */
+.hdr{background:rgba(11,15,26,.98);border-bottom:1px solid var(--bdr);padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:300;backdrop-filter:blur(12px)}
+.hdr-l{display:flex;align-items:center;gap:14px}
+.logo-wrap{display:flex;align-items:center;gap:10px}
+.logo-icon{width:28px;height:28px;border:1.5px solid var(--cya);border-radius:7px;display:flex;align-items:center;justify-content:center;position:relative}
+.logo-icon svg{width:13px;height:13px;fill:var(--cya)}
+.logo-ring{position:absolute;inset:-4px;border:1px solid var(--cya);border-radius:10px;animation:ring 2.8s infinite;opacity:0}
+@keyframes ring{0%{transform:scale(1);opacity:.45}100%{transform:scale(1.6);opacity:0}}
+.logo-txt{line-height:1.1}
+.logo-name{font-size:14px;font-weight:700;letter-spacing:2px;color:#fff;text-transform:uppercase}
+.logo-sub{font-family:var(--mono);font-size:8px;color:var(--cya);letter-spacing:2px;text-transform:uppercase}
+.live-pill{display:flex;align-items:center;gap:5px;background:var(--red-d);border:1px solid rgba(255,59,92,.3);padding:3px 8px 3px 7px;border-radius:3px;font-family:var(--mono);font-size:9px;letter-spacing:1.5px;color:var(--red)}
+.lpulse{width:5px;height:5px;background:var(--red);border-radius:50%;animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.1}}
+.hdr-c{text-align:center}
+.hdr-time{font-family:var(--mono);font-size:20px;font-weight:600;color:#fff;letter-spacing:3px}
+.hdr-date{font-family:var(--mono);font-size:8px;color:var(--t3);letter-spacing:1px;margin-top:2px}
+.hdr-r{display:flex;align-items:center;gap:14px}
+.hstat{display:flex;flex-direction:column;align-items:flex-end}
+.hstat-l{font-family:var(--mono);font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:1px}
+.hstat-v{font-family:var(--mono);font-size:11px;font-weight:600}
+.ok{color:var(--grn)}.warn{color:var(--yel)}.crit{color:var(--red)}
+.vdiv{width:1px;height:26px;background:var(--bdr)}
+.hdr-btn{font-family:var(--mono);font-size:9px;padding:5px 11px;border-radius:4px;border:1px solid var(--bdr);background:transparent;color:var(--t2);cursor:pointer;transition:all .2s;letter-spacing:1px;text-transform:uppercase}
+.hdr-btn:hover{border-color:var(--bdrhi);color:var(--t1)}
+.hdr-btn.active-btn{border-color:rgba(0,212,255,.3);background:var(--cya-d);color:var(--cya)}
+
+/* ── LAYOUT ──────────────────────── */
+.wrap{padding:16px 20px;display:flex;flex-direction:column;gap:12px;max-width:1800px;margin:0 auto}
+
+/* ── KPI ROW ─────────────────────── */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.kpi{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;padding:14px 16px;position:relative;overflow:hidden;cursor:default;transition:border-color .2s,transform .15s}
+.kpi:hover{border-color:var(--bdrhi);transform:translateY(-1px)}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:8px 8px 0 0}
+.kc::after{background:var(--cya)}.kr::after{background:var(--red)}.ko::after{background:var(--ora)}.kg::after{background:var(--grn)}.kp::after{background:var(--pur)}
+.kpi-l{font-family:var(--mono);font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px}
+.kpi-v{font-family:var(--mono);font-size:28px;font-weight:700;line-height:1;margin-bottom:6px}
+.kc .kpi-v{color:var(--cya)}.kr .kpi-v{color:var(--red)}.ko .kpi-v{color:var(--ora)}.kg .kpi-v{color:var(--grn)}.kp .kpi-v{color:var(--pur)}
+.kpi-s{font-family:var(--mono);font-size:9px;color:var(--t2)}
+.kpi-s.up::before{content:'↑ ';color:var(--grn)}.kpi-s.dn::before{content:'↓ ';color:var(--red)}
+.spk-cv{position:absolute;bottom:0;right:0;opacity:.18;pointer-events:none}
+.kp .kpi-v{font-size:20px;margin-top:2px}
+.threat-mini{margin-top:10px}
+.tmb-track{background:rgba(255,255,255,.06);height:5px;border-radius:3px;overflow:hidden}
+.tmb-fill{height:100%;border-radius:3px;transition:width 1.2s ease,background .4s}
+.tmb-scale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:7px;color:var(--t3);margin-top:3px}
+
+/* ── CHARTS ROW ──────────────────── */
+.charts-row{display:grid;grid-template-columns:1fr 300px;gap:12px}
+.panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+.ph{padding:12px 16px;border-bottom:1px solid var(--bdr);background:var(--bg3);display:flex;align-items:center;justify-content:space-between}
+.ph-title{font-family:var(--mono);font-size:9px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:2px;display:flex;align-items:center;gap:7px}
+.ptag{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.pb{padding:16px}
+.chip-row{display:flex;gap:5px}
+.chip{font-family:var(--mono);font-size:8px;padding:3px 7px;border-radius:3px;cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:1px;border:1px solid var(--bdr);color:var(--t3);background:transparent}
+.chip:hover{border-color:var(--bdrhi);color:var(--t2)}
+.chip.on{border-color:rgba(0,212,255,.35);background:var(--cya-d);color:var(--cya)}
+
+/* ── FEEDS ROW ───────────────────── */
+.feeds-row{display:grid;grid-template-columns:1fr 340px;gap:12px}
+.feed-panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.fh{padding:10px 16px;border-bottom:1px solid var(--bdr);background:var(--bg3);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.fh-title{font-family:var(--mono);font-size:9px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:2px;display:flex;align-items:center;gap:7px}
+.ctrl-row{display:flex;align-items:center;gap:6px}
+.fsearch{background:rgba(255,255,255,.04);border:1px solid var(--bdr);border-radius:4px;padding:4px 9px;font-family:var(--mono);font-size:9px;color:var(--t1);outline:none;width:160px;transition:border-color .2s}
+.fsearch:focus{border-color:rgba(0,212,255,.3)}
+.fsearch::placeholder{color:var(--t3)}
+.fsel{background:rgba(255,255,255,.04);border:1px solid var(--bdr);border-radius:3px;padding:3px 5px;font-family:var(--mono);font-size:8px;color:var(--t2);outline:none;cursor:pointer}
+.fsel option{background:var(--bg2)}
+.icon-btn{font-family:var(--mono);font-size:8px;padding:3px 8px;border-radius:3px;border:1px solid var(--bdr);background:transparent;color:var(--t3);cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:.8px}
+.icon-btn:hover{border-color:var(--bdrhi);color:var(--t2)}
+.icon-btn.on{border-color:rgba(0,212,255,.3);background:var(--cya-d);color:var(--cya)}
+
+/* event table */
+.col-hdr{display:grid;grid-template-columns:74px 52px 110px 88px 1fr 72px;gap:7px;padding:6px 16px;background:rgba(255,255,255,.015);border-bottom:1px solid rgba(255,255,255,.04);flex-shrink:0}
+.ch{font-family:var(--mono);font-size:7px;color:var(--t3);text-transform:uppercase;letter-spacing:1.5px}
+.event-scroller{overflow-y:auto;flex:1;min-height:0}
+.ev{display:grid;grid-template-columns:74px 52px 110px 88px 1fr 72px;gap:7px;padding:6px 16px;border-bottom:1px solid rgba(255,255,255,.022);align-items:center;cursor:pointer;transition:background .12s;animation:fadeIn .3s ease}
+.ev:hover{background:rgba(255,255,255,.025)}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:translateX(0)}}
+.et{font-family:var(--mono);font-size:8px;color:var(--t3)}
+.esev{font-family:var(--mono);font-size:7px;font-weight:700;padding:2px 4px;border-radius:2px;text-align:center;letter-spacing:.5px}
+.sc{background:rgba(255,59,92,.18);color:var(--red);border:1px solid rgba(255,59,92,.3)}
+.sh{background:rgba(255,140,66,.14);color:var(--ora);border:1px solid rgba(255,140,66,.25)}
+.sm{background:rgba(249,210,75,.1);color:var(--yel);border:1px solid rgba(249,210,75,.2)}
+.sl{background:rgba(6,214,160,.09);color:var(--grn);border:1px solid rgba(6,214,160,.18)}
+.si{background:rgba(0,212,255,.07);color:var(--cya);border:1px solid rgba(0,212,255,.14)}
+.etype{font-family:var(--mono);font-size:8px;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esrc{font-family:var(--mono);font-size:8px;color:var(--t2)}
+.edesc{font-family:var(--mono);font-size:8px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eact{font-family:var(--mono);font-size:7px;padding:2px 6px;border-radius:2px;text-align:center;border:1px solid;cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:.5px}
+.aB{color:var(--red);border-color:rgba(255,59,92,.3)}.aB:hover{background:var(--red-d)}
+.aA{color:var(--grn);border-color:rgba(6,214,160,.2)}.aA:hover{background:var(--grn-d)}
+.aR{color:var(--ora);border-color:rgba(255,140,66,.25)}.aR:hover{background:var(--ora-d)}
+.aD{color:var(--t3);border-color:var(--bdr);text-decoration:line-through}
+
+/* source table */
+.src-panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.sr{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,.022);cursor:pointer;transition:background .12s}
+.sr:hover{background:rgba(255,255,255,.022)}
+.sr-rank{font-family:var(--mono);font-size:9px;color:var(--t3);width:14px;flex-shrink:0}
+.sr-ip{font-family:var(--mono);font-size:10px;color:var(--t1);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr-flag{font-size:11px;flex-shrink:0}
+.sr-cnt{font-family:var(--mono);font-size:10px;font-weight:700;min-width:34px;text-align:right;flex-shrink:0}
+.sr-bar{width:44px;height:3px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden;flex-shrink:0}
+.sr-bar-fill{height:100%;border-radius:2px;background:var(--red);transition:width .7s ease}
+.sr-sev{font-family:var(--mono);font-size:7px;padding:2px 4px;border-radius:2px;width:36px;text-align:center;flex-shrink:0}
+
+/* ── ALERT QUEUE ─────────────────── */
+.aq-panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+.aq-hdr{padding:10px 16px;border-bottom:1px solid var(--bdr);background:var(--bg3);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.aq-filters{display:flex;gap:5px}
+.af{font-family:var(--mono);font-size:8px;padding:3px 8px;border-radius:3px;border:1px solid var(--bdr);background:transparent;color:var(--t3);cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:1px}
+.af:hover{border-color:var(--bdrhi);color:var(--t2)}
+.af.fa{border-color:rgba(0,212,255,.3);background:var(--cya-d);color:var(--cya)}
+.af.fc{border-color:rgba(255,59,92,.3);background:var(--red-d);color:var(--red)}
+.af.fh{border-color:rgba(255,140,66,.25);background:var(--ora-d);color:var(--ora)}
+.af.fm{border-color:rgba(249,210,75,.2);background:var(--yel-d);color:var(--yel)}
+.badge{font-family:var(--mono);font-size:7px;background:var(--red-d);border:1px solid rgba(255,59,92,.3);color:var(--red);padding:1px 4px;border-radius:2px;margin-left:4px}
+.asearch{background:rgba(255,255,255,.04);border:1px solid var(--bdr);border-radius:3px;padding:4px 8px;font-family:var(--mono);font-size:9px;color:var(--t1);outline:none;width:190px;transition:border-color .2s}
+.asearch:focus{border-color:rgba(0,212,255,.3)}
+.asearch::placeholder{color:var(--t3)}
+.al-list{max-height:230px;overflow-y:auto}
+.al{display:grid;grid-template-columns:48px 1fr repeat(3,auto);align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.022);animation:fadeIn .3s ease;transition:opacity .3s;cursor:pointer}
+.al:hover{background:rgba(255,255,255,.018)}
+.al.acked{opacity:.42}
+.al.gone{display:none}
+.al-info{min-width:0}
+.al-title{font-size:11px;font-weight:500;color:var(--t1);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-meta{font-family:var(--mono);font-size:8px;color:var(--t3);display:flex;gap:8px}
+.al-btn{font-family:var(--mono);font-size:8px;padding:3px 8px;border-radius:3px;border:1px solid;background:transparent;cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
+.ba{color:var(--yel);border-color:rgba(249,210,75,.25)}.ba:hover{background:var(--yel-d)}
+.be{color:var(--red);border-color:rgba(255,59,92,.3)}.be:hover{background:var(--red-d)}
+.bd{color:var(--t3);border-color:var(--bdr)}.bd:hover{border-color:var(--bdrhi);color:var(--t2)}
+
+/* ── BOTTOM ROW ──────────────────── */
+.bottom-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+
+/* nodes */
+.node-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:14px}
+.nc{background:var(--bg3);border:1px solid var(--bdr);border-radius:6px;padding:9px 11px;cursor:pointer;transition:all .18s;position:relative;overflow:hidden}
+.nc:hover{border-color:var(--bdrhi);transform:translateY(-1px)}
+.nc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.nok::before{background:var(--grn)}.nwarn::before{background:var(--yel);animation:flash 1.2s infinite}.ncrit::before{background:var(--red);animation:flash .6s infinite}
+@keyframes flash{0%,100%{opacity:1}50%{opacity:.15}}
+.nc-name{font-family:var(--mono);font-size:9px;color:var(--t2);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc-ip{font-family:var(--mono);font-size:8px;color:var(--t3);margin-bottom:5px}
+.nc-val{font-family:var(--mono);font-size:13px;font-weight:700}
+.vc-ok{color:var(--grn)}.vc-warn{color:var(--yel)}.vc-crit{color:var(--red)}
+.nc-role{font-family:var(--mono);font-size:7px;color:var(--t3)}
+
+/* geo chart */
+.geo-panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+
+/* heatmap */
+.heatmap-panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+.hm-body{padding:14px 16px}
+.hm-grid{display:grid;grid-template-columns:28px repeat(24,1fr);gap:2px;margin-top:8px}
+.hm-dayl{font-family:var(--mono);font-size:7px;color:var(--t3);display:flex;align-items:center}
+.hm-cell{width:100%;aspect-ratio:1;border-radius:2px;cursor:pointer;transition:transform .12s}
+.hm-cell:hover{transform:scale(1.3)}
+.hm-hour-labels{display:grid;grid-template-columns:28px repeat(24,1fr);gap:2px;margin-bottom:2px}
+.hm-hl{font-family:var(--mono);font-size:6px;color:var(--t3);text-align:center}
+
+/* correlation rules */
+.corr-panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+.cr-list{max-height:230px;overflow-y:auto;padding:8px 0}
+.cr-item{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.025);transition:background .12s;cursor:pointer}
+.cr-item:hover{background:rgba(255,255,255,.02)}
+.cr-count{font-family:var(--mono);font-size:13px;font-weight:700;min-width:38px;text-align:right;flex-shrink:0}
+.cr-info{flex:1;min-width:0}
+.cr-name{font-size:11px;font-weight:500;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-meta{font-family:var(--mono);font-size:8px;color:var(--t3);margin-top:2px}
+.cr-status{font-family:var(--mono);font-size:7px;padding:2px 5px;border-radius:2px;flex-shrink:0}
+.cs-on{background:rgba(6,214,160,.1);color:var(--grn);border:1px solid rgba(6,214,160,.18)}
+.cs-off{background:rgba(255,255,255,.04);color:var(--t3);border:1px solid var(--bdr)}
+.cr-trend{font-family:var(--mono);font-size:8px;min-width:28px;text-align:right;flex-shrink:0}
+
+/* IOC feed */
+.ioc-panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden}
+.ioc-list{max-height:230px;overflow-y:auto}
+.ioc-item{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid rgba(255,255,255,.022);animation:fadeIn .3s ease}
+.ioc-type{font-family:var(--mono);font-size:7px;padding:2px 5px;border-radius:2px;width:38px;text-align:center;flex-shrink:0}
+.ioc-val{font-family:var(--mono);font-size:9px;color:var(--t1);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ioc-score{font-family:var(--mono);font-size:9px;font-weight:700;flex-shrink:0}
+.ioc-age{font-family:var(--mono);font-size:8px;color:var(--t3);flex-shrink:0;min-width:36px;text-align:right}
+
+/* ── STATUS BAR ──────────────────── */
+.sbar{background:var(--bg1);border-top:1px solid var(--bdr);padding:5px 20px;display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:8px;color:var(--t3)}
+.si{display:flex;align-items:center;gap:4px}
+.sd{width:5px;height:5px;border-radius:50%}
+.sd-g{background:var(--grn)}.sd-y{background:var(--yel)}.sd-r{background:var(--red);animation:blink 1s infinite}
+
+/* ── MODAL ───────────────────────── */
+.mover{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:900;backdrop-filter:blur(5px);opacity:0;pointer-events:none;transition:opacity .18s}
+.mover.show{opacity:1;pointer-events:all}
+.mbox{background:var(--bg3);border:1px solid var(--bdrhi);border-radius:10px;padding:20px;width:500px;max-width:94vw;max-height:84vh;overflow-y:auto;transform:translateY(10px);transition:transform .18s}
+.mover.show .mbox{transform:translateY(0)}
+.mhdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.mtitle{font-size:13px;font-weight:600;color:#fff}
+.mclose{font-size:22px;color:var(--t3);cursor:pointer;background:none;border:none;line-height:1;transition:color .2s}
+.mclose:hover{color:var(--t1)}
+.mfield{margin-bottom:9px}
+.mfield label{font-family:var(--mono);font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:1.5px;display:block;margin-bottom:3px}
+.mval{font-family:var(--mono);font-size:10px;color:var(--t1);background:rgba(255,255,255,.04);border:1px solid var(--bdr);border-radius:4px;padding:5px 9px;display:block;word-break:break-all}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mraw{font-family:var(--mono);font-size:8px;color:var(--t2);background:rgba(0,0,0,.35);border:1px solid var(--bdr);border-radius:4px;padding:9px;margin-top:10px;white-space:pre;overflow-x:auto;line-height:1.7}
+.mactions{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}
+
+/* TOOLTIP */
+.tip{position:fixed;background:var(--bg3);border:1px solid var(--bdrhi);border-radius:4px;padding:5px 9px;font-family:var(--mono);font-size:9px;color:var(--t1);pointer-events:none;z-index:800;white-space:nowrap;opacity:0;transition:opacity .12s;transform:translateY(-3px)}
+.tip.show{opacity:1;transform:translateY(0)}
+
+.empty{padding:28px;text-align:center;font-family:var(--mono);font-size:10px;color:var(--t3)}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-l">
+    <div class="logo-wrap">
+      <div class="logo-icon">
+        <div class="logo-ring"></div>
+        <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+      </div>
+      <div class="logo-txt">
+        <div class="logo-name">SentinelOps</div>
+        <div class="logo-sub">SIEM · Enterprise v4.2</div>
+      </div>
+    </div>
+    <div class="live-pill"><div class="lpulse"></div>LIVE</div>
+  </div>
+  <div class="hdr-c">
+    <div class="hdr-time" id="clockTime">00:00:00</div>
+    <div class="hdr-date" id="clockDate">—</div>
+  </div>
+  <div class="hdr-r">
+    <div class="hstat">
+      <div class="hstat-l">Ingestion</div>
+      <div class="hstat-v ok" id="hIngestion">2,841 eps</div>
+    </div>
+    <div class="vdiv"></div>
+    <div class="hstat">
+      <div class="hstat-l">Uptime</div>
+      <div class="hstat-v ok">99.87%</div>
+    </div>
+    <div class="vdiv"></div>
+    <div class="hstat">
+      <div class="hstat-l">Nodes</div>
+      <div class="hstat-v ok" id="hNodes">14/14</div>
+    </div>
+    <div class="vdiv"></div>
+    <div class="hstat">
+      <div class="hstat-l">Storage</div>
+      <div class="hstat-v warn">67.3%</div>
+    </div>
+    <div class="vdiv"></div>
+    <button class="hdr-btn" id="muteBtn" onclick="toggleMute(this)">🔔 Alerts</button>
+    <button class="hdr-btn" onclick="exportCSV()">↓ Export</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- KPI ROW -->
+<div class="kpi-row">
+  <div class="kpi kc">
+    <div class="kpi-l">Events / sec</div>
+    <div class="kpi-v" id="kEPS">2,841</div>
+    <div class="kpi-s up" id="kEPSs">+12.4% vs avg</div>
+    <canvas class="spk-cv" id="spk0" width="100" height="40"></canvas>
+  </div>
+  <div class="kpi kr">
+    <div class="kpi-l">Critical Alerts</div>
+    <div class="kpi-v" id="kCrit">23</div>
+    <div class="kpi-s dn" id="kCrits">+6 this hour</div>
+    <canvas class="spk-cv" id="spk1" width="100" height="40"></canvas>
+  </div>
+  <div class="kpi ko">
+    <div class="kpi-l">Blocked IPs</div>
+    <div class="kpi-v" id="kBlocked">891</div>
+    <div class="kpi-s up" id="kBlockeds">+47 today</div>
+    <canvas class="spk-cv" id="spk2" width="100" height="40"></canvas>
+  </div>
+  <div class="kpi kg">
+    <div class="kpi-l">Active Sessions</div>
+    <div class="kpi-v" id="kSessions">1,247</div>
+    <div class="kpi-s" id="kSessionss">across 14 nodes</div>
+    <canvas class="spk-cv" id="spk3" width="100" height="40"></canvas>
+  </div>
+  <div class="kpi kp">
+    <div class="kpi-l">Threat Level</div>
+    <div class="kpi-v" id="kThreatLabel">HIGH</div>
+    <div class="threat-mini">
+      <div class="tmb-track"><div class="tmb-fill" id="tBar" style="width:72%;background:var(--ora)"></div></div>
+      <div class="tmb-scale"><span>LOW</span><span>MED</span><span>HIGH</span><span>CRIT</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHARTS ROW -->
+<div class="charts-row">
+  <div class="panel">
+    <div class="ph">
+      <div class="ph-title"><span class="ptag" style="background:var(--cya);animation:blink 2s infinite"></span>Event Timeline — 30 min</div>
+      <div class="chip-row">
+        <div class="chip on" onclick="setTimelineFilter('all',this)">All</div>
+        <div class="chip" onclick="setTimelineFilter('critical',this)">Critical</div>
+        <div class="chip" onclick="setTimelineFilter('high',this)">High</div>
+        <div class="chip" onclick="setTimelineFilter('network',this)">Network</div>
+      </div>
+    </div>
+    <div class="pb">
+      <div style="position:relative;height:210px"><canvas id="timelineChart" role="img" aria-label="Event count timeline over last 30 minutes"></canvas></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph">
+      <div class="ph-title"><span class="ptag" style="background:var(--pur)"></span>Severity Split</div>
+      <div style="font-family:var(--mono);font-size:8px;color:var(--t3)" id="sevTotal">— events</div>
+    </div>
+    <div class="pb" style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div style="position:relative;height:148px;width:148px">
+        <canvas id="sevChart" role="img" aria-label="Donut chart of severity distribution"></canvas>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
+          <div style="font-family:var(--mono);font-size:20px;font-weight:700;color:#fff" id="sevCenter">0</div>
+          <div style="font-family:var(--mono);font-size:7px;color:var(--t3)">total</div>
+        </div>
+      </div>
+      <div id="sevLegend" style="width:100%;display:flex;flex-direction:column;gap:5px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FEEDS ROW -->
+<div class="feeds-row">
+  <!-- Live Event Feed -->
+  <div class="feed-panel" style="min-height:340px">
+    <div class="fh">
+      <div class="fh-title"><span class="ptag" style="background:var(--grn);animation:blink 1.4s infinite"></span>Live Event Stream</div>
+      <div class="ctrl-row">
+        <select class="fsel" id="sevFilter" onchange="applyFilters()">
+          <option value="all">All Sev</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+          <option value="INFO">Info</option>
+        </select>
+        <select class="fsel" id="catFilter" onchange="applyFilters()">
+          <option value="all">All Types</option>
+          <option value="Auth">Auth</option>
+          <option value="Network">Network</option>
+          <option value="Malware">Malware</option>
+          <option value="Web">Web</option>
+          <option value="System">System</option>
+        </select>
+        <input class="fsearch" id="feedSearch" placeholder="Search…" oninput="applyFilters()">
+        <button class="icon-btn on" id="asBtn" onclick="toggleAS()">Auto↓</button>
+        <button class="icon-btn" onclick="clearFeed()">Clear</button>
+      </div>
+    </div>
+    <div class="col-hdr">
+      <div class="ch">Time</div><div class="ch">Sev</div><div class="ch">Type</div>
+      <div class="ch">Source IP</div><div class="ch">Description</div><div class="ch">Action</div>
+    </div>
+    <div class="event-scroller" id="evList" style="max-height:255px"></div>
+  </div>
+  <!-- Threat Sources -->
+  <div class="src-panel" style="min-height:340px">
+    <div class="fh">
+      <div class="fh-title"><span class="ptag" style="background:var(--red)"></span>Top Threat Sources</div>
+      <div style="font-family:var(--mono);font-size:8px;color:var(--t3)" id="srcTs">—</div>
+    </div>
+    <div style="flex:1;overflow-y:auto" id="srcList"></div>
+  </div>
+</div>
+
+<!-- ALERT QUEUE -->
+<div class="aq-panel">
+  <div class="aq-hdr">
+    <div class="ph-title" style="font-family:var(--mono);font-size:9px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:2px">
+      Alert Queue <span class="badge" id="aBadge">0</span>
+    </div>
+    <div class="aq-filters">
+      <button class="af fa" onclick="setAF('all',this)">All</button>
+      <button class="af" onclick="setAF('CRITICAL',this)">Critical</button>
+      <button class="af" onclick="setAF('HIGH',this)">High</button>
+      <button class="af" onclick="setAF('MEDIUM',this)">Medium</button>
+    </div>
+    <input class="asearch" id="aSearch" placeholder="Search alerts…" oninput="renderAlerts()">
+    <button class="icon-btn" onclick="ackAll()">Ack All</button>
+  </div>
+  <div class="al-list" id="alList"></div>
+</div>
+
+<!-- BOTTOM ROW -->
+<div class="bottom-row">
+
+  <!-- Node Health -->
+  <div class="panel">
+    <div class="ph">
+      <div class="ph-title"><span class="ptag" style="background:var(--grn)"></span>Node Health</div>
+      <div style="font-family:var(--mono);font-size:8px" id="nodeStatusLine">All nominal</div>
+    </div>
+    <div class="node-grid" id="nodeGrid"></div>
+  </div>
+
+  <!-- Geo Chart -->
+  <div class="geo-panel">
+    <div class="ph">
+      <div class="ph-title"><span class="ptag" style="background:var(--yel)"></span>Threat Origin</div>
+      <div style="font-family:var(--mono);font-size:8px;color:var(--t3)">Top countries</div>
+    </div>
+    <div class="pb">
+      <div style="position:relative;height:220px">
+        <canvas id="geoChart" role="img" aria-label="Horizontal bar chart of threat events by country of origin"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Activity Heatmap + Correlation Rules stacked -->
+  <div style="display:flex;flex-direction:column;gap:12px">
+
+    <!-- 24h Heatmap -->
+    <div class="heatmap-panel">
+      <div class="ph">
+        <div class="ph-title"><span class="ptag" style="background:var(--ora)"></span>Activity Heatmap — 7d × 24h</div>
+        <div style="font-family:var(--mono);font-size:8px;color:var(--t3)">darker = more events</div>
+      </div>
+      <div class="hm-body">
+        <div class="hm-hour-labels" id="hmHdrRow"></div>
+        <div id="hmGrid"></div>
+      </div>
+    </div>
+
+    <!-- Correlation Rules -->
+    <div class="corr-panel">
+      <div class="ph">
+        <div class="ph-title"><span class="ptag" style="background:var(--pur)"></span>Correlation Rules</div>
+        <div style="font-family:var(--mono);font-size:8px;color:var(--t3)" id="ruleCount">— active</div>
+      </div>
+      <div class="cr-list" id="corrList"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- IOC FEED -->
+<div class="ioc-panel">
+  <div class="ph">
+    <div class="ph-title"><span class="ptag" style="background:var(--red);animation:blink 2s infinite"></span>IOC Intelligence Feed — Live Threat Indicators</div>
+    <div style="font-family:var(--mono);font-size:8px;color:var(--t3)" id="iocTs">—</div>
+  </div>
+  <div class="ioc-list" id="iocList"></div>
+</div>
+
+</div><!-- /wrap -->
+
+<!-- STATUS BAR -->
+<div class="sbar">
+  <div class="si"><div class="sd sd-g"></div>Syslog Collector</div>
+  <div class="si"><div class="sd sd-g"></div>NetFlow Processor</div>
+  <div class="si"><div class="sd sd-g"></div>Threat Intel Feed</div>
+  <div class="si"><div class="sd sd-g"></div>Elasticsearch</div>
+  <div class="si"><div class="sd sd-y"></div>ML Anomaly Engine</div>
+  <div class="si"><div class="sd sd-g"></div>SOAR Connector</div>
+  <div class="si"><div class="sd sd-g"></div>LDAP Auth</div>
+  <div class="si" style="margin-left:auto" id="sbCounter">Events today: 0</div>
+  <div class="si" id="sbRPS">0 rules/s</div>
+</div>
+
+<!-- MODAL -->
+<div class="mover" id="mover" onclick="closeMod(event)">
+  <div class="mbox">
+    <div class="mhdr">
+      <div class="mtitle" id="mTitle">Details</div>
+      <button class="mclose" onclick="closeMod()">×</button>
+    </div>
+    <div id="mBody"></div>
+  </div>
+</div>
+
+<!-- TOOLTIP -->
+<div class="tip" id="tip"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   DATA DEFINITIONS
+═══════════════════════════════════════════════════════ */
+const ETYPES = [
+  {type:'SSH_BRUTE_FORCE',   cat:'Auth',    sev:'CRITICAL', act:'BLOCK'},
+  {type:'SQL_INJECTION',     cat:'Web',     sev:'CRITICAL', act:'BLOCK'},
+  {type:'DDOS_DETECTED',     cat:'Network', sev:'CRITICAL', act:'BLOCK'},
+  {type:'MALWARE_EXEC',      cat:'Malware', sev:'CRITICAL', act:'BLOCK'},
+  {type:'C2_BEACON',         cat:'Malware', sev:'CRITICAL', act:'BLOCK'},
+  {type:'RANSOMWARE_DETECT', cat:'Malware', sev:'CRITICAL', act:'BLOCK'},
+  {type:'PORT_SCAN',         cat:'Network', sev:'HIGH',     act:'REVIEW'},
+  {type:'LATERAL_MOVEMENT',  cat:'Network', sev:'HIGH',     act:'BLOCK'},
+  {type:'PRIVESC_ATTEMPT',   cat:'Auth',    sev:'HIGH',     act:'BLOCK'},
+  {type:'XSS_ATTEMPT',       cat:'Web',     sev:'HIGH',     act:'BLOCK'},
+  {type:'DATA_EXFIL',        cat:'Network', sev:'HIGH',     act:'REVIEW'},
+  {type:'CREDENTIAL_STUFF',  cat:'Auth',    sev:'HIGH',     act:'BLOCK'},
+  {type:'FAILED_LOGIN',      cat:'Auth',    sev:'MEDIUM',   act:'REVIEW'},
+  {type:'SUSPICIOUS_TRAFFIC',cat:'Network', sev:'MEDIUM',   act:'REVIEW'},
+  {type:'CONFIG_CHANGE',     cat:'System',  sev:'MEDIUM',   act:'REVIEW'},
+  {type:'POLICY_VIOLATION',  cat:'System',  sev:'LOW',      act:'ALLOW'},
+  {type:'DNS_ANOMALY',       cat:'Network', sev:'LOW',      act:'ALLOW'},
+  {type:'FILE_ACCESS',       cat:'System',  sev:'LOW',      act:'ALLOW'},
+  {type:'USER_LOGIN',        cat:'Auth',    sev:'INFO',     act:'ALLOW'},
+  {type:'NETFLOW_UPDATE',    cat:'Network', sev:'INFO',     act:'ALLOW'},
+];
+
+const ATK_IPS = [
+  '185.220.101.47','91.240.118.222','45.83.193.150','194.165.16.76',
+  '89.248.165.30','193.32.162.44','185.156.73.88','176.123.5.44',
+  '198.54.117.200','162.55.211.43','5.188.86.172','185.107.47.215',
+  '194.147.78.65','91.108.56.190','45.142.212.109','217.160.0.50',
+  '103.21.244.0','198.143.45.19','192.99.251.46','195.154.164.160',
+  '104.21.33.55','172.67.188.90','23.227.38.65','198.41.215.162',
+];
+
+const GEO_MAP = {
+  '185.220':'🇩🇪','91.240':'🇷🇺','45.83':'🇺🇦','194.165':'🇨🇳',
+  '89.248':'🇳🇱','193.32':'🇷🇺','185.156':'🇷🇴','176.123':'🇷🇺',
+  '198.54':'🇺🇸','162.55':'🇩🇪','5.188':'🇷🇺','185.107':'🇧🇾',
+  '194.147':'🇳🇱','91.108':'🇸🇬','45.142':'🇩🇪','217.160':'🇩🇪',
+  '103.21':'🇨🇳','198.143':'🇺🇸','192.99':'🇫🇷','195.154':'🇫🇷',
+  '104.21':'🇺🇸','172.67':'🇺🇸','23.227':'🇺🇸','198.41':'🇺🇸',
+};
+
+const IP_COUNTRY = {
+  '185.220':'Germany','91.240':'Russia','45.83':'Ukraine','194.165':'China',
+  '89.248':'Netherlands','193.32':'Russia','185.156':'Romania','176.123':'Russia',
+  '198.54':'USA','162.55':'Germany','5.188':'Russia','185.107':'Belarus',
+  '194.147':'Netherlands','91.108':'Singapore','45.142':'Germany','217.160':'Germany',
+  '103.21':'China','198.143':'USA','192.99':'France','195.154':'France',
+  '104.21':'USA','172.67':'USA','23.227':'USA','198.41':'USA',
+};
+
+const COUNTRIES = [
+  {name:'China',       flag:'🇨🇳', color:'#ff3b5c'},
+  {name:'Russia',      flag:'🇷🇺', color:'#ff8c42'},
+  {name:'USA',         flag:'🇺🇸', color:'#06d6a0'},
+  {name:'Germany',     flag:'🇩🇪', color:'#f9d24b'},
+  {name:'Netherlands', flag:'🇳🇱', color:'#00d4ff'},
+  {name:'Ukraine',     flag:'🇺🇦', color:'#b07ef8'},
+  {name:'Romania',     flag:'🇷🇴', color:'#ff3b5c'},
+  {name:'France',      flag:'🇫🇷', color:'#ff8c42'},
+  {name:'Belarus',     flag:'🇧🇾', color:'#f9d24b'},
+  {name:'Singapore',   flag:'🇸🇬', color:'#06d6a0'},
+];
+
+const INT_PREFIXES = ['10.0.1.','10.0.2.','192.168.1.','10.100.'];
+
+const CORR_RULES = [
+  {name:'SSH Brute Force Detected',   threshold:'5 attempts/60s',  severity:'CRITICAL'},
+  {name:'Port Scan Sweep',            threshold:'200 ports/10s',   severity:'HIGH'},
+  {name:'Multiple Failed Logins',     threshold:'10 fails/5min',   severity:'MEDIUM'},
+  {name:'C2 Beacon Pattern',          threshold:'Periodic beacon', severity:'CRITICAL'},
+  {name:'Data Exfil > 10MB',          threshold:'DNS tunnel',      severity:'HIGH'},
+  {name:'Lateral Movement Detected',  threshold:'3 hosts/10min',   severity:'HIGH'},
+  {name:'Privilege Escalation',       threshold:'sudo exploit',    severity:'CRITICAL'},
+  {name:'DDoS Threshold Exceeded',    threshold:'50k pps',         severity:'CRITICAL'},
+  {name:'Anomalous Login Hours',      threshold:'Outside 8-18h',   severity:'MEDIUM'},
+  {name:'TLS 1.0 Policy Violation',   threshold:'Any usage',       severity:'LOW'},
+];
+
+const NODES_DEF = [
+  {name:'FW-CORE-01',  ip:'10.0.0.1',  role:'Firewall',   status:'ok'},
+  {name:'IDS-EDGE-01', ip:'10.0.0.2',  role:'IDS/IPS',    status:'ok'},
+  {name:'WEB-01',      ip:'10.0.1.10', role:'Web Server',  status:'ok'},
+  {name:'WEB-02',      ip:'10.0.1.11', role:'Web Server',  status:'ok'},
+  {name:'DB-PRIMARY',  ip:'10.0.2.10', role:'Database',    status:'warn'},
+  {name:'DB-REPLICA',  ip:'10.0.2.11', role:'Database',    status:'ok'},
+  {name:'MAIL-01',     ip:'10.0.3.10', role:'Mail',        status:'ok'},
+  {name:'VPN-GW-01',   ip:'10.0.4.1',  role:'VPN Gateway', status:'ok'},
+  {name:'DC-01',       ip:'10.0.5.1',  role:'Domain Ctrl', status:'ok'},
+  {name:'PROXY-01',    ip:'10.0.6.1',  role:'Proxy',       status:'ok'},
+  {name:'SIEM-01',     ip:'10.0.7.1',  role:'SIEM',        status:'ok'},
+  {name:'LOG-AGGR',    ip:'10.0.7.2',  role:'Log Aggr',    status:'ok'},
+  {name:'DNS-01',      ip:'10.0.8.1',  role:'DNS',         status:'ok'},
+  {name:'BACKUP-01',   ip:'10.0.9.1',  role:'Backup',      status:'crit'},
+];
+
+const IOC_TYPES = ['IP','HASH','DOMAIN','URL','EMAIL'];
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════ */
+const S = {
+  events:[], alerts:[], iocs:[], corrCounts:{},
+  autoScroll:true, alertFilter:'all', chartFilter:'all',
+  totalToday:0, muted:false,
+  epsHist: Array(30).fill(0).map(()=>ri(2200,3400)),
+  critHist:Array(30).fill(0).map(()=>ri(5,30)),
+  blockedHist:Array(30).fill(0).map((_,i)=>880+i*2),
+  sessHist:Array(30).fill(0).map(()=>ri(1100,1400)),
+  blocked:891, critCount:23, sessions:1247,
+  sourceHits:{}, countryHits:{},
+  timeLabels:[], timeData:{all:[],critical:[],high:[],network:[]},
+  sevCounts:{CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0,INFO:0},
+  heatData:[], rulesTrigger:{},
+};
+
+COUNTRIES.forEach(c=>S.countryHits[c.name]=ri(300,2200));
+CORR_RULES.forEach(r=>{S.corrCounts[r.name]=ri(0,80);S.rulesTrigger[r.name]=ri(0,5);});
+
+/* init time labels + seed data */
+(()=>{
+  const now=new Date();
+  for(let i=29;i>=0;i--){
+    const d=new Date(now-i*60000);
+    S.timeLabels.push(pad(d.getHours())+':'+pad(d.getMinutes()));
+    S.timeData.all.push(ri(1800,3600));
+    S.timeData.critical.push(ri(10,35));
+    S.timeData.high.push(ri(60,160));
+    S.timeData.network.push(ri(500,1200));
+  }
+  /* heatmap: 7 days × 24 hours */
+  for(let d=0;d<7;d++){
+    S.heatData[d]=[];
+    for(let h=0;h<24;h++){
+      const base = (h>=8&&h<=18)?ri(200,800):(h>=0&&h<=5)?ri(10,80):ri(100,400);
+      S.heatData[d][h]=base;
+    }
+  }
+})();
+
+/* ═══════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════ */
+function ri(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function rf(a,b){return +(Math.random()*(b-a)+a).toFixed(2)}
+function pad(n){return n.toString().padStart(2,'0')}
+function fmt(d){return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
+function fmtD(d){const D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return D[d.getDay()]+', '+M[d.getMonth()]+' '+d.getDate()+' '+d.getFullYear()}
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function gid(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+function scls(s){return s==='CRITICAL'?'sc':s==='HIGH'?'sh':s==='MEDIUM'?'sm':s==='LOW'?'sl':'si'}
+function scolor(s){return s==='CRITICAL'?'var(--red)':s==='HIGH'?'var(--ora)':s==='MEDIUM'?'var(--yel)':s==='LOW'?'var(--grn)':'var(--cya)'}
+
+/* ═══════════════════════════════════════════════════════
+   EVENT GENERATOR
+═══════════════════════════════════════════════════════ */
+function genEvent(){
+  const tpl=pick(ETYPES);
+  const src=pick(ATKI2||ATK_IPS);
+  const dst=pick(INT_PREFIXES)+ri(1,254);
+  const port=pick([22,80,443,3306,5432,8080,8443,445,3389,25,53,143]);
+  const proto=pick(['TCP','UDP','ICMP']);
+  const prefix=src.split('.').slice(0,2).join('.');
+  const flag=GEO_MAP[prefix]||'🌐';
+  const msgs={
+    SSH_BRUTE_FORCE:`${src}→${dst}:22 · ${ri(80,500)} attempts`,
+    SQL_INJECTION:`${src}→${dst}:${port} · UNION-based payload`,
+    DDOS_DETECTED:`${src} · ${ri(50,500)}k pps SYN flood :${port}`,
+    MALWARE_EXEC:`${dst} · Trojan.GenKD · svchost.exe`,
+    C2_BEACON:`${dst}→${src}:${ri(4000,9000)} · beacon`,
+    RANSOMWARE_DETECT:`${dst} · WannaCry variant · enc:AES256`,
+    PORT_SCAN:`${src}→${dst} · ${ri(500,2000)} ports/10s`,
+    LATERAL_MOVEMENT:`${dst.slice(0,-3)}${ri(10,50)}→${dst} · SMB/445`,
+    PRIVESC_ATTEMPT:`${dst} · sudo exploit · uid:${ri(1000,2000)}`,
+    XSS_ATTEMPT:`${src}→${dst}:80 · <script> in param`,
+    DATA_EXFIL:`${dst}→${src} · ${ri(1,99)}MB DNS tunnel`,
+    CREDENTIAL_STUFF:`${src}→${dst} · ${ri(50,300)} creds/min`,
+    FAILED_LOGIN:`${src}→${dst} · user:admin · attempt ${ri(1,10)}`,
+    SUSPICIOUS_TRAFFIC:`${src}↔${dst} · score:${rf(0.6,0.99)}`,
+    CONFIG_CHANGE:`${dst} · iptables mod · uid:${ri(1000,2000)}`,
+    POLICY_VIOLATION:`${dst} · TLS1.0 · peer:${src}`,
+    DNS_ANOMALY:`${dst} · DGA domain · entropy:${rf(3,4.5)}`,
+    FILE_ACCESS:`${dst} · /etc/passwd · pid:${ri(1000,9999)}`,
+    USER_LOGIN:`${dst} · user:operator · LDAP · OK`,
+    NETFLOW_UPDATE:`collector · ${ri(10,90)} flows/s`,
+  };
+  const now=new Date();
+  return {
+    id:gid(),ts:now,time:fmt(now),
+    severity:tpl.sev,type:tpl.type,cat:tpl.cat,
+    src,dst,port,proto,flag,
+    desc:msgs[tpl.type]||`${src}→${dst}`,
+    act:tpl.act,actState:null,
+    raw:JSON.stringify({id:gid(),ts:now.toISOString(),sev:tpl.sev,type:tpl.type,src,dst,port,proto},null,2),
+  };
+}
+
+function tryGenAlert(ev){
+  if(['CRITICAL','HIGH'].includes(ev.severity)&&Math.random()<0.38){
+    S.alerts.unshift({
+      id:gid(),title:ev.type.replace(/_/g,' ')+' — '+ev.src,
+      severity:ev.severity,src:ev.src,dst:ev.dst,type:ev.type,
+      time:ev.time,desc:ev.desc,acked:false,dismissed:false,
+    });
+    if(S.alerts.length>100)S.alerts.pop();
+  }
+}
+
+function genIOC(){
+  const t=pick(IOC_TYPES);
+  let val;
+  if(t==='IP') val=pick(ATK_IPS);
+  else if(t==='HASH') val=Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2);
+  else if(t==='DOMAIN') val=['evil-cdn.io','malware-c2.net','phish-gate.cc','track-srv.ru','bot-ctrl.cn'][ri(0,4)];
+  else if(t==='URL') val='http://'+['bad.ru','malhost.cn','exploit.io'][ri(0,2)]+'/'+gid().toLowerCase();
+  else val=gid().toLowerCase()+'@'+['spam.ru','phish.net'][ri(0,1)];
+  const score=ri(60,100);
+  return {type:t,val,score,age:ri(1,120)+'m',id:gid()};
+}
+
+const ATKI2=ATK_IPS;
+
+/* ═══════════════════════════════════════════════════════
+   CHARTS
+═══════════════════════════════════════════════════════ */
+let tChart,sChart,gChart;
+const spkCtx=[];
+const spkData=[
+  {hist:'epsHist',  color:'#00d4ff'},
+  {hist:'critHist', color:'#ff3b5c'},
+  {hist:'blockedHist',color:'#ff8c42'},
+  {hist:'sessHist', color:'#06d6a0'},
+];
+
+function initCharts(){
+  /* Timeline */
+  tChart=new Chart(document.getElementById('timelineChart'),{
+    type:'line',
+    data:{labels:[...S.timeLabels],datasets:[{
+      data:[...S.timeData.all],borderColor:'#00d4ff',
+      backgroundColor:'rgba(0,212,255,.06)',borderWidth:1.5,
+      pointRadius:0,fill:true,tension:0.4,
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:0},
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'rgba(20,27,40,.96)',titleColor:'#dde5f0',bodyColor:'#6e7e94',
+        borderColor:'rgba(255,255,255,.12)',borderWidth:1,
+        titleFont:{family:'JetBrains Mono',size:9},bodyFont:{family:'JetBrains Mono',size:9},
+        callbacks:{label:c=>' '+c.parsed.y.toLocaleString()+' events'},
+      }},
+      scales:{
+        x:{ticks:{color:'#3a4758',font:{family:'JetBrains Mono',size:8},maxRotation:0,autoSkip:true,maxTicksLimit:10},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#3a4758',font:{family:'JetBrains Mono',size:8},callback:v=>v>=1000?(v/1000).toFixed(1)+'k':v},grid:{color:'rgba(255,255,255,.04)'}},
+      }}
+  });
+
+  /* Severity donut */
+  sChart=new Chart(document.getElementById('sevChart'),{
+    type:'doughnut',
+    data:{labels:['Critical','High','Medium','Low','Info'],datasets:[{
+      data:[S.sevCounts.CRITICAL,S.sevCounts.HIGH,S.sevCounts.MEDIUM,S.sevCounts.LOW,S.sevCounts.INFO],
+      backgroundColor:['rgba(255,59,92,.85)','rgba(255,140,66,.85)','rgba(249,210,75,.85)','rgba(6,214,160,.85)','rgba(0,212,255,.85)'],
+      borderColor:'#0f1420',borderWidth:2,hoverOffset:5,
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'72%',animation:{duration:300},
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'rgba(20,27,40,.96)',titleColor:'#dde5f0',bodyColor:'#6e7e94',
+        borderColor:'rgba(255,255,255,.12)',borderWidth:1,
+        titleFont:{family:'JetBrains Mono',size:9},bodyFont:{family:'JetBrains Mono',size:9},
+      }}}
+  });
+
+  /* Geo chart */
+  gChart=new Chart(document.getElementById('geoChart'),{
+    type:'bar',
+    data:{
+      labels:COUNTRIES.map(c=>c.flag+' '+c.name),
+      datasets:[{
+        data:COUNTRIES.map(c=>S.countryHits[c.name]||0),
+        backgroundColor:COUNTRIES.map(c=>c.color+'88'),
+        borderColor:COUNTRIES.map(c=>c.color),
+        borderWidth:1,borderRadius:2,
+      }]
+    },
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:{duration:500},
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'rgba(20,27,40,.96)',titleColor:'#dde5f0',bodyColor:'#6e7e94',
+        borderColor:'rgba(255,255,255,.12)',borderWidth:1,
+        titleFont:{family:'JetBrains Mono',size:9},bodyFont:{family:'JetBrains Mono',size:9},
+        callbacks:{label:c=>' '+c.parsed.x.toLocaleString()+' events'},
+      }},
+      scales:{
+        x:{ticks:{color:'#3a4758',font:{family:'JetBrains Mono',size:8},callback:v=>v>=1000?(v/1000).toFixed(1)+'k':v},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#6e7e94',font:{family:'JetBrains Mono',size:9}},grid:{display:false}},
+      }}
+  });
+
+  initSparklines();
+}
+
+function initSparklines(){
+  for(let i=0;i<4;i++) spkCtx.push(document.getElementById('spk'+i).getContext('2d'));
+  drawSparklines();
+}
+
+function drawSparklines(){
+  for(let i=0;i<4;i++){
+    const ctx=spkCtx[i];if(!ctx)continue;
+    const data=S[spkData[i].hist].slice(-20);
+    const W=100,H=40;
+    ctx.clearRect(0,0,W,H);
+    const mx=Math.max(...data),mn=Math.min(...data),r=mx-mn||1;
+    ctx.strokeStyle=spkData[i].color;ctx.lineWidth=1.5;ctx.globalAlpha=1;
+    ctx.beginPath();
+    data.forEach((v,j)=>{const x=j/(data.length-1)*W;const y=H-((v-mn)/r)*(H-6)-3;j?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+    ctx.stroke();
+    ctx.globalAlpha=.14;ctx.fillStyle=spkData[i].color;
+    ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   HEATMAP
+═══════════════════════════════════════════════════════ */
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function initHeatmap(){
+  const hdr=document.getElementById('hmHdrRow');
+  hdr.innerHTML='<div class="hm-dayl"></div>'+
+    Array.from({length:24},(_,h)=>`<div class="hm-hl">${h%6===0?pad(h):'·'}</div>`).join('');
+  renderHeatmap();
+}
+
+function renderHeatmap(){
+  const now=new Date();
+  const grid=document.getElementById('hmGrid');
+  grid.innerHTML='';
+  grid.style.cssText='display:flex;flex-direction:column;gap:2px';
+  const mx=Math.max(...S.heatData.flat())||1;
+  for(let d=0;d<7;d++){
+    const dayOffset=6-d;
+    const dt=new Date(now-dayOffset*86400000);
+    const row=document.createElement('div');
+    row.style.cssText='display:grid;grid-template-columns:28px repeat(24,1fr);gap:2px';
+    const lbl=document.createElement('div');
+    lbl.className='hm-dayl';lbl.textContent=DAYS[dt.getDay()];
+    row.appendChild(lbl);
+    for(let h=0;h<24;h++){
+      const v=S.heatData[d][h];
+      const pct=v/mx;
+      const cell=document.createElement('div');
+      cell.className='hm-cell';
+      const alpha=0.05+pct*0.85;
+      const r=pct>0.7?255:pct>0.4?255:Math.round(pct*200);
+      const g=pct>0.7?Math.round((1-pct)*200):pct>0.4?Math.round(140-pct*80):Math.round(pct*180);
+      const b=pct>0.5?50:Math.round(pct*100);
+      cell.style.cssText=`background:rgba(${r},${g},${b},${alpha});border-radius:2px`;
+      cell.title=`${DAYS[dt.getDay()]} ${pad(h)}:00 — ${v.toLocaleString()} events`;
+      cell.addEventListener('mouseenter',e=>{
+        showTip(`${DAYS[dt.getDay()]} ${pad(h)}:00  |  ${v.toLocaleString()} events`,e.clientX,e.clientY-30);
+      });
+      cell.addEventListener('mouseleave',()=>hideTip());
+      row.appendChild(cell);
+    }
+    grid.appendChild(row);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER: EVENTS
+═══════════════════════════════════════════════════════ */
+function applyFilters(){
+  const sev=document.getElementById('sevFilter').value;
+  const cat=document.getElementById('catFilter').value;
+  const q=document.getElementById('feedSearch').value.toLowerCase();
+  document.querySelectorAll('.ev').forEach(r=>{
+    const ok=(sev==='all'||r.dataset.sev===sev)&&(cat==='all'||r.dataset.cat===cat)&&(!q||r.textContent.toLowerCase().includes(q));
+    r.style.display=ok?'grid':'none';
+  });
+}
+
+function renderEvents(){
+  const list=document.getElementById('evList');
+  while(list.children.length>400)list.removeChild(list.lastChild);
+  const topId=list.firstChild?.dataset?.id;
+  const newEvs=[];
+  for(const ev of S.events){if(ev.id===topId)break;newEvs.push(ev)}
+  if(!newEvs.length)return;
+  newEvs.reverse().forEach(ev=>{
+    const r=document.createElement('div');
+    r.className='ev';r.dataset.sev=ev.severity;r.dataset.cat=ev.cat;r.dataset.id=ev.id;
+    const aCls=ev.actState==='done'?'aD':ev.act==='BLOCK'?'aB':ev.act==='REVIEW'?'aR':'aA';
+    const aTxt=ev.actState==='done'?'Done':ev.act;
+    r.innerHTML=`<span class="et">${ev.time}</span>
+      <span class="esev ${scls(ev.severity)}">${ev.severity.slice(0,4)}</span>
+      <span class="etype" title="${ev.type}">${ev.type.replace(/_/g,' ')}</span>
+      <span class="esrc">${ev.src}</span>
+      <span class="edesc" title="${ev.desc}">${ev.desc}</span>
+      <span class="eact ${aCls}" id="a_${ev.id}" onclick="doAct('${ev.id}',event)">${aTxt}</span>`;
+    r.onclick=e=>{if(!e.target.classList.contains('eact'))openEventModal(ev)};
+    list.insertBefore(r,list.firstChild);
+  });
+  applyFilters();
+  if(S.autoScroll)list.scrollTop=0;
+}
+
+window.doAct=function(id,e){
+  e.stopPropagation();
+  const ev=S.events.find(x=>x.id===id);
+  if(!ev||ev.actState==='done')return;
+  ev.actState='done';
+  const el=document.getElementById('a_'+id);
+  if(el){el.className='eact aD';el.textContent='Done';}
+  showTip(ev.act==='BLOCK'?'IP Blocked':'Reviewed',e.clientX,e.clientY-28,1500);
+};
+
+function clearFeed(){S.events=[];document.getElementById('evList').innerHTML='';showTip('Feed cleared',null,null,1400);}
+window.clearFeed=clearFeed;
+
+/* ═══════════════════════════════════════════════════════
+   RENDER: SOURCES
+═══════════════════════════════════════════════════════ */
+function renderSources(){
+  const c=document.getElementById('srcList');
+  const entries=Object.entries(S.sourceHits).sort((a,b)=>b[1]-a[1]).slice(0,14);
+  if(!entries.length){c.innerHTML='<div class="empty">No data</div>';return;}
+  const mx=entries[0][1]||1;
+  c.innerHTML=entries.map(([ip,cnt],i)=>{
+    const pre=ip.split('.').slice(0,2).join('.');
+    const flag=GEO_MAP[pre]||'🌐';
+    const pct=Math.round(cnt/mx*100);
+    const sev=cnt>300?'CRIT':cnt>150?'HIGH':cnt>60?'MED':'LOW';
+    const sc2=sev==='CRIT'?'sc':sev==='HIGH'?'sh':sev==='MED'?'sm':'sl';
+    const col=sev==='CRIT'?'var(--red)':sev==='HIGH'?'var(--ora)':sev==='MED'?'var(--yel)':'var(--grn)';
+    return `<div class="sr" onclick="openIPModal('${ip}','${flag}','${sev}','${cnt}')">
+      <span class="sr-rank">${i+1}</span>
+      <span class="sr-ip">${ip}</span>
+      <span class="sr-flag">${flag}</span>
+      <span class="sr-cnt" style="color:${col}">${cnt.toLocaleString()}</span>
+      <div class="sr-bar"><div class="sr-bar-fill" style="width:${pct}%"></div></div>
+      <span class="sr-sev ${sc2}">${sev}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('srcTs').textContent=fmt(new Date());
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER: ALERTS
+═══════════════════════════════════════════════════════ */
+function renderAlerts(){
+  const list=document.getElementById('alList');
+  const q=document.getElementById('aSearch').value.toLowerCase();
+  const af=S.alertFilter;
+  const filtered=S.alerts.filter(a=>{
+    if(a.dismissed)return false;
+    if(af!=='all'&&a.severity!==af)return false;
+    if(q&&!JSON.stringify(a).toLowerCase().includes(q))return false;
+    return true;
+  });
+  const unacked=S.alerts.filter(a=>!a.dismissed&&!a.acked).length;
+  document.getElementById('aBadge').textContent=unacked;
+  if(!filtered.length){list.innerHTML='<div class="empty">No active alerts</div>';return;}
+  list.innerHTML=filtered.map(a=>`
+    <div class="al ${a.acked?'acked':''}" id="ali_${a.id}" onclick="openAlertModal('${a.id}')">
+      <span class="esev ${scls(a.severity)}">${a.severity.slice(0,4)}</span>
+      <div class="al-info">
+        <div class="al-title">${a.title}</div>
+        <div class="al-meta"><span>${a.time}</span><span>${a.src}</span><span>${a.type.replace(/_/g,' ')}</span></div>
+      </div>
+      <button class="al-btn ba" onclick="ackAlert('${a.id}',event)">${a.acked?'Acked':'Ack'}</button>
+      <button class="al-btn be" onclick="escAlert('${a.id}',event)">Escalate</button>
+      <button class="al-btn bd" onclick="disAlert('${a.id}',event)">Dismiss</button>
+    </div>
+  `).join('');
+}
+
+window.ackAlert=function(id,e){e&&e.stopPropagation();const a=S.alerts.find(x=>x.id===id);if(a){a.acked=!a.acked;renderAlerts();}};
+window.escAlert=function(id,e){e&&e.stopPropagation();const a=S.alerts.find(x=>x.id===id);if(a){a.severity='CRITICAL';renderAlerts();showTip('Escalated to CRITICAL',null,null,1600);}};
+window.disAlert=function(id,e){e&&e.stopPropagation();const a=S.alerts.find(x=>x.id===id);if(a){a.dismissed=true;renderAlerts();}};
+window.ackAll=function(){S.alerts.forEach(a=>{if(!a.dismissed)a.acked=true;});renderAlerts();showTip('All alerts acknowledged',null,null,1600);};
+
+window.setAF=function(f,btn){
+  S.alertFilter=f;
+  document.querySelectorAll('.af').forEach(b=>{b.className='af';});
+  const cl=f==='all'?'fa':f==='CRITICAL'?'fc':f==='HIGH'?'fh':'fm';
+  btn.className='af '+cl;
+  renderAlerts();
+};
+
+/* ═══════════════════════════════════════════════════════
+   RENDER: CORRELATION RULES
+═══════════════════════════════════════════════════════ */
+function renderCorr(){
+  const entries=CORR_RULES.map(r=>({...r,cnt:S.corrCounts[r.name]||0})).sort((a,b)=>b.cnt-a.cnt);
+  const active=entries.filter(r=>r.cnt>0).length;
+  document.getElementById('ruleCount').textContent=active+' active';
+  document.getElementById('corrList').innerHTML=entries.map(r=>{
+    const col=r.severity==='CRITICAL'?'var(--red)':r.severity==='HIGH'?'var(--ora)':r.severity==='MEDIUM'?'var(--yel)':'var(--grn)';
+    const trend=S.rulesTrigger[r.name]||0;
+    const trendStr=trend>0?`<span style="color:var(--red)">+${trend}</span>`:trend<0?`<span style="color:var(--grn)">${trend}</span>`:'—';
+    return `<div class="cr-item" onclick="showTip('Rule: ${r.name} · ${r.threshold}',null,null,2200)">
+      <span class="cr-count" style="color:${col}">${r.cnt}</span>
+      <div class="cr-info">
+        <div class="cr-name">${r.name}</div>
+        <div class="cr-meta">${r.threshold} · ${r.severity}</div>
+      </div>
+      <span class="cr-status ${r.cnt>0?'cs-on':'cs-off'}">${r.cnt>0?'ACTIVE':'IDLE'}</span>
+      <span class="cr-trend">${trendStr}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER: IOC FEED
+═══════════════════════════════════════════════════════ */
+function renderIOC(){
+  const list=document.getElementById('iocList');
+  while(list.children.length>60)list.removeChild(list.lastChild);
+  const newIOCs=S.iocs.slice(0,3);
+  if(!newIOCs.length)return;
+  S.iocs=S.iocs.slice(3);
+  newIOCs.forEach(ioc=>{
+    const div=document.createElement('div');div.className='ioc-item';
+    const col=ioc.score>=90?'var(--red)':ioc.score>=75?'var(--ora)':ioc.score>=60?'var(--yel)':'var(--grn)';
+    const tcol=ioc.type==='IP'?'sc':ioc.type==='HASH'?'sh':ioc.type==='DOMAIN'?'sm':ioc.type==='URL'?'sl':'si';
+    div.innerHTML=`<span class="ioc-type ${tcol}">${ioc.type}</span>
+      <span class="ioc-val" title="${ioc.val}">${ioc.val}</span>
+      <span class="ioc-score" style="color:${col}">${ioc.score}</span>
+      <span class="ioc-age">${ioc.age}</span>`;
+    list.insertBefore(div,list.firstChild);
+  });
+  document.getElementById('iocTs').textContent=fmt(new Date());
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER: NODES
+═══════════════════════════════════════════════════════ */
+function renderNodes(){
+  let c=0,w=0;
+  document.getElementById('nodeGrid').innerHTML=NODES_DEF.map(n=>{
+    const load=ri(15,95);
+    const st=n.status==='crit'?'crit':n.status==='warn'?'warn':load>88?'warn':'ok';
+    if(st==='crit')c++;if(st==='warn')w++;
+    const vcls=st==='crit'?'vc-crit':st==='warn'?'vc-warn':'vc-ok';
+    return `<div class="nc n${st}" onclick="openNodeModal('${n.name}','${n.ip}','${n.role}','${st}','${load}')">
+      <div class="nc-name">${n.name}</div>
+      <div class="nc-ip">${n.ip}</div>
+      <div class="nc-val ${vcls}">${load}%</div>
+      <div class="nc-role">${n.role}</div>
+    </div>`;
+  }).join('');
+  const sl=document.getElementById('nodeStatusLine');
+  sl.textContent=c>0?`⚠ ${c} critical`:w>0?`${w} warning${w>1?'s':''}`:' All nominal';
+  sl.style.color=c>0?'var(--red)':w>0?'var(--yel)':'var(--grn)';
+  const hn=document.getElementById('hNodes');
+  hn.textContent=`${14-c}/14`;hn.className='hstat-v '+(c>0?'crit':'ok');
+}
+
+/* ═══════════════════════════════════════════════════════
+   KPI UPDATE
+═══════════════════════════════════════════════════════ */
+function updateKPIs(){
+  const eps=ri(2100,3600);
+  S.epsHist.push(eps);S.epsHist.shift();
+  S.blocked+=ri(0,3);S.blockedHist.push(S.blocked);S.blockedHist.shift();
+  S.sessions+=ri(-6,9);S.sessions=Math.max(800,S.sessions);
+  S.sessHist.push(S.sessions);S.sessHist.shift();
+  const prev=S.critCount;
+  S.critCount=Math.max(0,S.critCount+ri(-1,2));
+  S.critHist.push(S.critCount);S.critHist.shift();
+
+  document.getElementById('kEPS').textContent=eps.toLocaleString();
+  document.getElementById('kBlocked').textContent=S.blocked.toLocaleString();
+  document.getElementById('kSessions').textContent=S.sessions.toLocaleString();
+  document.getElementById('kCrit').textContent=S.critCount;
+  document.getElementById('hIngestion').textContent=eps.toLocaleString()+' eps';
+
+  const diff=eps-2800;
+  const es=document.getElementById('kEPSs');
+  es.textContent=(diff>=0?'+':'')+((diff/2800*100).toFixed(1))+'% vs avg';
+  es.className='kpi-s '+(diff>=0?'up':'dn');
+  const cd=S.critCount-prev;
+  const cs=document.getElementById('kCrits');
+  cs.textContent=(cd>0?'+'+cd:cd===0?'stable':cd)+' last cycle';
+  cs.className='kpi-s '+(cd>0?'dn':cd<0?'up':'');
+
+  drawSparklines();
+  updateThreat();
+}
+
+function updateThreat(){
+  const pct=Math.min(100,(S.critCount/30)*100);
+  const bar=document.getElementById('tBar');
+  bar.style.width=Math.max(4,pct)+'%';
+  const lbl=document.getElementById('kThreatLabel');
+  if(pct>80){bar.style.background='var(--red)';lbl.textContent='CRITICAL';lbl.style.color='var(--red)';}
+  else if(pct>55){bar.style.background='var(--ora)';lbl.textContent='HIGH';lbl.style.color='var(--ora)';}
+  else if(pct>30){bar.style.background='var(--yel)';lbl.textContent='MEDIUM';lbl.style.color='var(--yel)';}
+  else{bar.style.background='var(--grn)';lbl.textContent='LOW';lbl.style.color='var(--grn)';}
+}
+
+/* ═══════════════════════════════════════════════════════
+   TIMELINE UPDATE
+═══════════════════════════════════════════════════════ */
+function updateTimeline(){
+  const now=new Date();
+  const lbl=pad(now.getHours())+':'+pad(now.getMinutes());
+  S.timeLabels.push(lbl);S.timeLabels.shift();
+  S.timeData.all.push(ri(1800,3600));S.timeData.all.shift();
+  S.timeData.critical.push(ri(8,40));S.timeData.critical.shift();
+  S.timeData.high.push(ri(55,165));S.timeData.high.shift();
+  S.timeData.network.push(ri(450,1250));S.timeData.network.shift();
+  const k=S.chartFilter;
+  const d=S.timeData[k];
+  tChart.data.labels=[...S.timeLabels];
+  tChart.data.datasets[0].data=[...d];
+  const cols={all:'#00d4ff',critical:'#ff3b5c',high:'#ff8c42',network:'#06d6a0'};
+  tChart.data.datasets[0].borderColor=cols[k];
+  tChart.data.datasets[0].backgroundColor=cols[k]+'10';
+  tChart.update('none');
+}
+
+window.setTimelineFilter=function(f,el){
+  S.chartFilter=f;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+  updateTimeline();
+};
+
+/* ═══════════════════════════════════════════════════════
+   SEV CHART UPDATE
+═══════════════════════════════════════════════════════ */
+function updateSev(){
+  const d=[S.sevCounts.CRITICAL,S.sevCounts.HIGH,S.sevCounts.MEDIUM,S.sevCounts.LOW,S.sevCounts.INFO];
+  sChart.data.datasets[0].data=d;
+  sChart.update('none');
+  const total=d.reduce((a,b)=>a+b,0);
+  document.getElementById('sevTotal').textContent=total.toLocaleString()+' total';
+  document.getElementById('sevCenter').textContent=total.toLocaleString();
+  const LBLS=[
+    {k:'CRITICAL',l:'Critical',c:'var(--red)'},{k:'HIGH',l:'High',c:'var(--ora)'},
+    {k:'MEDIUM',l:'Medium',c:'var(--yel)'},{k:'LOW',l:'Low',c:'var(--grn)'},
+    {k:'INFO',l:'Info',c:'var(--cya)'},
+  ];
+  document.getElementById('sevLegend').innerHTML=LBLS.map(l=>{
+    const cnt=S.sevCounts[l.k]||0;
+    const pct=total?Math.round(cnt/total*100):0;
+    return `<div style="display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9px">
+      <span style="width:8px;height:8px;border-radius:2px;background:${l.c};flex-shrink:0"></span>
+      <span style="color:var(--t2);flex:1">${l.l}</span>
+      <span style="color:var(--t1)">${cnt.toLocaleString()}</span>
+      <span style="color:var(--t3);min-width:26px;text-align:right">${pct}%</span>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   GEO CHART UPDATE
+═══════════════════════════════════════════════════════ */
+function updateGeo(){
+  gChart.data.datasets[0].data=COUNTRIES.map(c=>S.countryHits[c.name]||0);
+  gChart.update('none');
+}
+
+/* ═══════════════════════════════════════════════════════
+   CORRELATION RULES UPDATE
+═══════════════════════════════════════════════════════ */
+function updateCorr(){
+  CORR_RULES.forEach(r=>{
+    S.corrCounts[r.name]=(S.corrCounts[r.name]||0)+ri(0,3);
+    S.rulesTrigger[r.name]=ri(-1,3);
+  });
+  renderCorr();
+}
+
+/* ═══════════════════════════════════════════════════════
+   HEATMAP UPDATE (current hour live cell)
+═══════════════════════════════════════════════════════ */
+function updateHeatmap(){
+  const h=new Date().getHours();
+  S.heatData[6][h]+=ri(5,50);
+  renderHeatmap();
+}
+
+/* ═══════════════════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════════════════ */
+function openMod(){document.getElementById('mover').classList.add('show');}
+function closeMod(e){if(e&&e.target!==document.getElementById('mover'))return;document.getElementById('mover').classList.remove('show');}
+window.closeMod=closeMod;
+
+function openEventModal(ev){
+  document.getElementById('mTitle').textContent=ev.type.replace(/_/g,' ');
+  document.getElementById('mBody').innerHTML=`
+    <div class="mgrid">
+      <div class="mfield"><label>Event ID</label><span class="mval">${ev.id}</span></div>
+      <div class="mfield"><label>Timestamp</label><span class="mval">${ev.ts.toISOString()}</span></div>
+      <div class="mfield"><label>Severity</label><span class="mval" style="color:${scolor(ev.severity)}">${ev.severity}</span></div>
+      <div class="mfield"><label>Category</label><span class="mval">${ev.cat}</span></div>
+      <div class="mfield"><label>Source IP</label><span class="mval">${ev.src} ${ev.flag}</span></div>
+      <div class="mfield"><label>Dest / Port</label><span class="mval">${ev.dst}:${ev.port}</span></div>
+      <div class="mfield"><label>Protocol</label><span class="mval">${ev.proto}</span></div>
+      <div class="mfield"><label>Action</label><span class="mval">${ev.act}</span></div>
+    </div>
+    <div class="mfield" style="margin-top:8px"><label>Description</label><span class="mval">${ev.desc}</span></div>
+    <pre class="mraw">${ev.raw}</pre>
+    <div class="mactions">
+      <button class="al-btn be" onclick="showTip('Event escalated',null,null,1600);closeMod()">Escalate</button>
+      <button class="al-btn ba" onclick="showTip('Event acknowledged',null,null,1600);closeMod()">Acknowledge</button>
+      <button class="al-btn bd" onclick="closeMod()">Close</button>
+    </div>`;
+  openMod();
+}
+
+window.openIPModal=function(ip,flag,sev,cnt){
+  document.getElementById('mTitle').textContent='Threat Source: '+ip;
+  document.getElementById('mBody').innerHTML=`
+    <div class="mgrid">
+      <div class="mfield"><label>IP Address</label><span class="mval">${ip} ${flag}</span></div>
+      <div class="mfield"><label>Total Hits</label><span class="mval" style="color:var(--red)">${Number(cnt).toLocaleString()}</span></div>
+      <div class="mfield"><label>Risk Level</label><span class="mval" style="color:${sev==='CRIT'?'var(--red)':sev==='HIGH'?'var(--ora)':'var(--yel)'}">${sev}</span></div>
+      <div class="mfield"><label>Status</label><span class="mval" style="color:var(--red)">BLOCKED</span></div>
+      <div class="mfield"><label>First Seen</label><span class="mval">${new Date(Date.now()-ri(3600000,86400000)*7).toISOString().split('T')[0]}</span></div>
+      <div class="mfield"><label>Country</label><span class="mval">${IP_COUNTRY[ip.split('.').slice(0,2).join('.')]||'Unknown'} ${flag}</span></div>
+    </div>
+    <div class="mactions">
+      <button class="al-btn be" onclick="showTip('Added to blocklist',null,null,1600);closeMod()">Add to Blocklist</button>
+      <button class="al-btn ba" onclick="showTip('Lookup initiated…',null,null,1600)">OSINT Lookup</button>
+      <button class="al-btn bd" onclick="closeMod()">Close</button>
+    </div>`;
+  openMod();
+};
+
+window.openAlertModal=function(id){
+  const a=S.alerts.find(x=>x.id===id);if(!a)return;
+  document.getElementById('mTitle').textContent=a.title;
+  document.getElementById('mBody').innerHTML=`
+    <div class="mgrid">
+      <div class="mfield"><label>Alert ID</label><span class="mval">${a.id}</span></div>
+      <div class="mfield"><label>Time</label><span class="mval">${a.time}</span></div>
+      <div class="mfield"><label>Severity</label><span class="mval" style="color:${scolor(a.severity)}">${a.severity}</span></div>
+      <div class="mfield"><label>Type</label><span class="mval">${a.type.replace(/_/g,' ')}</span></div>
+      <div class="mfield"><label>Source</label><span class="mval">${a.src}</span></div>
+      <div class="mfield"><label>Destination</label><span class="mval">${a.dst}</span></div>
+    </div>
+    <div class="mfield" style="margin-top:8px"><label>Description</label><span class="mval">${a.desc}</span></div>
+    <div class="mactions">
+      <button class="al-btn be" onclick="escAlert('${a.id}');closeMod()">Escalate</button>
+      <button class="al-btn ba" onclick="ackAlert('${a.id}');closeMod()">Acknowledge</button>
+      <button class="al-btn bd" onclick="disAlert('${a.id}');closeMod()">Dismiss</button>
+    </div>`;
+  openMod();
+};
+
+window.openNodeModal=function(name,ip,role,st,load){
+  document.getElementById('mTitle').textContent=name;
+  document.getElementById('mBody').innerHTML=`
+    <div class="mgrid">
+      <div class="mfield"><label>Node</label><span class="mval">${name}</span></div>
+      <div class="mfield"><label>IP</label><span class="mval">${ip}</span></div>
+      <div class="mfield"><label>Role</label><span class="mval">${role}</span></div>
+      <div class="mfield"><label>Status</label><span class="mval" style="color:${st==='crit'?'var(--red)':st==='warn'?'var(--yel)':'var(--grn)'}">${st.toUpperCase()}</span></div>
+      <div class="mfield"><label>CPU Load</label><span class="mval">${load}%</span></div>
+      <div class="mfield"><label>Events/min</label><span class="mval">${ri(10,600).toLocaleString()}</span></div>
+      <div class="mfield"><label>Memory</label><span class="mval">${ri(20,90)}%</span></div>
+      <div class="mfield"><label>Disk I/O</label><span class="mval">${ri(5,300)} MB/s</span></div>
+    </div>
+    <div class="mactions">
+      <button class="al-btn ba" onclick="showTip('Diagnostics running…',null,null,2000);closeMod()">Run Diagnostics</button>
+      <button class="al-btn bd" onclick="closeMod()">Close</button>
+    </div>`;
+  openMod();
+};
+
+/* ═══════════════════════════════════════════════════════
+   TOOLTIP
+═══════════════════════════════════════════════════════ */
+let tipT;
+function showTip(text,x,y,dur=1800){
+  const el=document.getElementById('tip');
+  el.textContent=text;
+  el.style.left=(x?x-60:window.innerWidth/2-80)+'px';
+  el.style.top=(y||18)+'px';
+  el.classList.add('show');clearTimeout(tipT);
+  tipT=setTimeout(()=>el.classList.remove('show'),dur);
+}
+function hideTip(){document.getElementById('tip').classList.remove('show');}
+window.showTip=showTip;
+
+/* ═══════════════════════════════════════════════════════
+   AUTO-SCROLL & MUTE
+═══════════════════════════════════════════════════════ */
+window.toggleAS=function(){
+  S.autoScroll=!S.autoScroll;
+  const b=document.getElementById('asBtn');
+  b.className='icon-btn'+(S.autoScroll?' on':'');
+  b.textContent=S.autoScroll?'Auto↓':'Paused';
+};
+
+window.toggleMute=function(btn){
+  S.muted=!S.muted;
+  btn.textContent=S.muted?'🔕 Muted':'🔔 Alerts';
+  btn.className='hdr-btn'+(S.muted?' active-btn':'');
+  showTip(S.muted?'Alerts muted':'Alerts enabled',null,null,1500);
+};
+
+/* ═══════════════════════════════════════════════════════
+   EXPORT
+═══════════════════════════════════════════════════════ */
+window.exportCSV=function(){
+  const rows=[['ID','Time','Severity','Type','Source','Destination','Description']];
+  S.events.slice(0,200).forEach(ev=>rows.push([ev.id,ev.ts.toISOString(),ev.severity,ev.type,ev.src,ev.dst,'"'+ev.desc+'"']));
+  const csv=rows.map(r=>r.join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='siem-export-'+Date.now()+'.csv';
+  a.click();
+  showTip('Exported '+S.events.slice(0,200).length+' events',null,null,2000);
+};
+
+/* ═══════════════════════════════════════════════════════
+   CLOCK
+═══════════════════════════════════════════════════════ */
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clockTime').textContent=fmt(now);
+  document.getElementById('clockDate').textContent=fmtD(now);
+}
+
+/* ═══════════════════════════════════════════════════════
+   MAIN TICK
+═══════════════════════════════════════════════════════ */
+function tick(){
+  const count=ri(1,5);
+  for(let i=0;i<count;i++){
+    const ev=genEvent();
+    ev.src=pick(ATKI2);  // use defined array
+    const pre=ev.src.split('.').slice(0,2).join('.');
+    ev.flag=GEO_MAP[pre]||'🌐';
+    S.events.unshift(ev);
+    if(S.events.length>500)S.events.pop();
+    S.totalToday++;
+    S.sevCounts[ev.severity]=(S.sevCounts[ev.severity]||0)+1;
+    S.sourceHits[ev.src]=(S.sourceHits[ev.src]||0)+1;
+    const country=IP_COUNTRY[pre];
+    if(country&&S.countryHits[country]!==undefined)S.countryHits[country]++;
+    tryGenAlert(ev);
+    if(Math.random()<0.3)S.iocs.unshift(genIOC());
+  }
+  renderEvents();
+  renderAlerts();
+  document.getElementById('sbCounter').textContent='Events today: '+S.totalToday.toLocaleString();
+  document.getElementById('sbRPS').textContent=count+' events/tick';
+}
+
+/* ═══════════════════════════════════════════════════════
+   BOOTSTRAP
+═══════════════════════════════════════════════════════ */
+function boot(){
+  updateClock();
+  initCharts();
+  initHeatmap();
+  renderNodes();
+  renderCorr();
+  /* seed initial data */
+  for(let i=0;i<80;i++){
+    const ev=genEvent();
+    ev.src=pick(ATKI2);
+    const pre=ev.src.split('.').slice(0,2).join('.');
+    ev.flag=GEO_MAP[pre]||'🌐';
+    S.events.unshift(ev);
+    S.totalToday++;
+    S.sevCounts[ev.severity]=(S.sevCounts[ev.severity]||0)+1;
+    S.sourceHits[ev.src]=(S.sourceHits[ev.src]||0)+1;
+    tryGenAlert(ev);
+  }
+  renderEvents();
+  renderAlerts();
+  renderSources();
+  renderIOC();
+  updateKPIs();
+  updateSev();
+  updateGeo();
+
+  setInterval(updateClock,          1000);
+  setInterval(tick,                  900);
+  setInterval(updateKPIs,           2000);
+  setInterval(updateTimeline,       5000);
+  setInterval(updateSev,            3000);
+  setInterval(renderSources,        4000);
+  setInterval(renderNodes,          9000);
+  setInterval(updateGeo,            6000);
+  setInterval(renderIOC,            2500);
+  setInterval(updateCorr,           7000);
+  setInterval(updateHeatmap,        8000);
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
